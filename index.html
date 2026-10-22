@@ -608,6 +608,14 @@ tr:hover td{background:var(--bg3)}
               </select>
             </div>
           </div>
+          <div style="margin-bottom:14px">
+            <label class="flabel" style="display:flex;justify-content:space-between;align-items:center">
+              <span>Taxa (%)</span>
+              <span id="calc-taxa-reset" style="display:none;font-size:11px;color:var(--accent,var(--green));cursor:pointer;font-weight:500">↺ usar taxa da tabela</span>
+            </label>
+            <input class="finput" type="number" id="calc-taxa-input" step="0.01" min="0" max="99" placeholder="Ex: 4,14">
+            <div id="calc-taxa-hint" style="font-size:11px;color:var(--text3);margin-top:4px">Preenchida pela tabela da bandeira/parcela — pode editar.</div>
+          </div>
           <div style="margin-bottom:16px">
             <label class="flabel">Valor que você quer receber (R$)</label>
             <input class="finput" type="number" id="calc-valor" placeholder="Ex: 60000" step="0.01" style="font-size:18px;padding:10px 12px">
@@ -1426,13 +1434,37 @@ const CALC_TAXAS={
   18:{master:14.90,visa:14.53,elo:15.36,hiper:15.36,outras:15.36},
 };
 const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2});
-function calcMaquininha(){
-  const val=parseFloat(document.getElementById('calc-valor').value);
+let calcTaxaManual=false;
+function calcTaxaTabela(){
   const ban=document.getElementById('calc-bandeira').value;
   const par=document.getElementById('calc-parcelas').value;
+  return CALC_TAXAS[par][ban];
+}
+function calcAplicarTaxaTabela(){
+  calcTaxaManual=false;
+  document.getElementById('calc-taxa-input').value=calcTaxaTabela().toFixed(2);
+  calcAtualizarHint();
+  calcMaquininha();
+}
+function calcAtualizarHint(){
+  const hint=document.getElementById('calc-taxa-hint');
+  const reset=document.getElementById('calc-taxa-reset');
+  const tab=calcTaxaTabela().toFixed(2).replace('.',',');
+  if(calcTaxaManual){
+    hint.textContent=`Taxa manual. Tabela para essa bandeira/parcela: ${tab} %`;
+    hint.style.color='var(--orange,#e0a040)';
+    reset.style.display='inline';
+  }else{
+    hint.textContent='Preenchida pela tabela da bandeira/parcela — pode editar.';
+    hint.style.color='var(--text3)';
+    reset.style.display='none';
+  }
+}
+function calcMaquininha(){
+  const val=parseFloat(document.getElementById('calc-valor').value);
   const res=document.getElementById('calc-resultado');
-  if(!val||val<=0){res.style.display='none';return;}
-  const taxa=CALC_TAXAS[par][ban];
+  const taxa=parseFloat(String(document.getElementById('calc-taxa-input').value).replace(',','.'));
+  if(!val||val<=0||isNaN(taxa)||taxa<0||taxa>=100){res.style.display='none';return;}
   const cobrar=val/(1-taxa/100);
   const taxaVal=cobrar-val;
   document.getElementById('calc-cobrar').textContent=brl(cobrar);
@@ -1441,8 +1473,13 @@ function calcMaquininha(){
   res.style.display='block';
 }
 document.getElementById('calc-valor').addEventListener('input',calcMaquininha);
-document.getElementById('calc-bandeira').addEventListener('change',calcMaquininha);
-document.getElementById('calc-parcelas').addEventListener('change',calcMaquininha);
+document.getElementById('calc-bandeira').addEventListener('change',calcAplicarTaxaTabela);
+document.getElementById('calc-parcelas').addEventListener('change',calcAplicarTaxaTabela);
+document.getElementById('calc-taxa-input').addEventListener('input',()=>{
+  calcTaxaManual=true;calcAtualizarHint();calcMaquininha();
+});
+document.getElementById('calc-taxa-reset').addEventListener('click',calcAplicarTaxaTabela);
+calcAplicarTaxaTabela();
 
 document.getElementById('search-inp').addEventListener('input',e=>{
   SEARCH=e.target.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
