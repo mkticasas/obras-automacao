@@ -578,24 +578,17 @@ tr:hover td{background:var(--bg3)}
         <div style="max-width:520px">
           <div style="margin-bottom:20px">
             <div style="font-size:14px;font-weight:600;margin-bottom:4px">Calculadora de Maquininha</div>
-            <div style="font-size:12px;color:var(--text2)">Digite o valor que você quer receber — a calculadora mostra o que cobrar do cliente com a taxa já embutida.</div>
+            <div style="font-size:12px;color:var(--text2)">Coloque a taxa do banco/maquininha e o valor que você quer receber — a calculadora mostra o que cobrar do cliente.</div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
             <div>
-              <label class="flabel">Bandeira</label>
-              <select class="fselect" id="calc-bandeira">
-                <option value="master">Mastercard</option>
-                <option value="visa">Visa</option>
-                <option value="elo">Elo</option>
-                <option value="hiper">Hipercard</option>
-                <option value="outras">Demais bandeiras</option>
-              </select>
+              <label class="flabel">Taxa da maquininha (%)</label>
+              <input class="finput" type="number" id="calc-taxa-input" step="0.01" min="0" max="99" placeholder="Ex: 4,14">
             </div>
             <div>
               <label class="flabel">Parcelas</label>
               <select class="fselect" id="calc-parcelas">
-                <option value="debito">Débito</option>
-                <option value="1">Crédito 1x</option>
+                <option value="1">À vista / 1x</option>
                 <option value="2">2x</option><option value="3">3x</option>
                 <option value="4">4x</option><option value="5">5x</option>
                 <option value="6">6x</option><option value="7">7x</option>
@@ -607,14 +600,6 @@ tr:hover td{background:var(--bg3)}
                 <option value="18">18x</option>
               </select>
             </div>
-          </div>
-          <div style="margin-bottom:14px">
-            <label class="flabel" style="display:flex;justify-content:space-between;align-items:center">
-              <span>Taxa (%)</span>
-              <span id="calc-taxa-reset" style="display:none;font-size:11px;color:var(--accent,var(--green));cursor:pointer;font-weight:500">↺ usar taxa da tabela</span>
-            </label>
-            <input class="finput" type="number" id="calc-taxa-input" step="0.01" min="0" max="99" placeholder="Ex: 4,14">
-            <div id="calc-taxa-hint" style="font-size:11px;color:var(--text3);margin-top:4px">Preenchida pela tabela da bandeira/parcela — pode editar.</div>
           </div>
           <div style="margin-bottom:16px">
             <label class="flabel">Valor que você quer receber (R$)</label>
@@ -634,6 +619,10 @@ tr:hover td{background:var(--bg3)}
                 <div style="font-size:11px;color:var(--text2);margin-bottom:4px">Custo da taxa</div>
                 <div style="font-size:22px;font-weight:600;color:var(--red)" id="calc-taxa-val">—</div>
               </div>
+            </div>
+            <div id="calc-parcela-box" style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-top:10px;display:none">
+              <div style="font-size:11px;color:var(--text2);margin-bottom:4px">Valor de cada parcela</div>
+              <div style="font-size:22px;font-weight:600" id="calc-parcela-val">—</div>
             </div>
             <div style="font-size:11px;color:var(--text3);margin-top:10px;text-align:center">Fórmula: valor líquido ÷ (1 − taxa) = valor a cobrar</div>
           </div>
@@ -1412,74 +1401,27 @@ document.getElementById('btn-ia-confirmar').addEventListener('click',async()=>{
   renderBoard();btn.textContent='✓ Aplicar';btn.disabled=false;iaResultado=null;
 });
 
-const CALC_TAXAS={
-  debito:{master:0.99,visa:0.99,elo:1.32,hiper:1.32,outras:1.32},
-  1:{master:4.14,visa:2.99,elo:3.65,hiper:3.65,outras:3.65},
-  2:{master:3.90,visa:3.94,elo:4.87,hiper:4.87,outras:4.87},
-  3:{master:4.55,visa:4.59,elo:5.52,hiper:5.52,outras:5.52},
-  4:{master:5.19,visa:5.23,elo:6.16,hiper:6.16,outras:6.16},
-  5:{master:5.83,visa:5.87,elo:6.80,hiper:6.80,outras:6.80},
-  6:{master:6.46,visa:6.50,elo:7.43,hiper:7.43,outras:7.43},
-  7:{master:7.38,visa:7.27,elo:11.84,hiper:11.84,outras:11.84},
-  8:{master:8.00,visa:7.89,elo:12.46,hiper:12.46,outras:12.46},
-  9:{master:8.61,visa:8.50,elo:13.07,hiper:13.07,outras:13.07},
-  10:{master:9.22,visa:9.11,elo:13.68,hiper:13.68,outras:13.68},
-  11:{master:9.82,visa:9.71,elo:14.28,hiper:14.28,outras:14.28},
-  12:{master:10.42,visa:10.31,elo:14.88,hiper:14.88,outras:14.88},
-  13:{master:12.01,visa:11.64,elo:12.47,hiper:12.47,outras:12.47},
-  14:{master:12.60,visa:12.23,elo:13.06,hiper:13.06,outras:13.06},
-  15:{master:13.18,visa:12.81,elo:13.64,hiper:13.64,outras:13.64},
-  16:{master:13.76,visa:13.39,elo:14.22,hiper:14.22,outras:14.22},
-  17:{master:14.33,visa:13.96,elo:14.79,hiper:14.79,outras:14.79},
-  18:{master:14.90,visa:14.53,elo:15.36,hiper:15.36,outras:15.36},
-};
 const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2});
-let calcTaxaManual=false;
-function calcTaxaTabela(){
-  const ban=document.getElementById('calc-bandeira').value;
-  const par=document.getElementById('calc-parcelas').value;
-  return CALC_TAXAS[par][ban];
-}
-function calcAplicarTaxaTabela(){
-  calcTaxaManual=false;
-  document.getElementById('calc-taxa-input').value=calcTaxaTabela().toFixed(2);
-  calcAtualizarHint();
-  calcMaquininha();
-}
-function calcAtualizarHint(){
-  const hint=document.getElementById('calc-taxa-hint');
-  const reset=document.getElementById('calc-taxa-reset');
-  const tab=calcTaxaTabela().toFixed(2).replace('.',',');
-  if(calcTaxaManual){
-    hint.textContent=`Taxa manual. Tabela para essa bandeira/parcela: ${tab} %`;
-    hint.style.color='var(--orange,#e0a040)';
-    reset.style.display='inline';
-  }else{
-    hint.textContent='Preenchida pela tabela da bandeira/parcela — pode editar.';
-    hint.style.color='var(--text3)';
-    reset.style.display='none';
-  }
-}
 function calcMaquininha(){
   const val=parseFloat(document.getElementById('calc-valor').value);
   const res=document.getElementById('calc-resultado');
   const taxa=parseFloat(String(document.getElementById('calc-taxa-input').value).replace(',','.'));
+  const par=parseInt(document.getElementById('calc-parcelas').value)||1;
   if(!val||val<=0||isNaN(taxa)||taxa<0||taxa>=100){res.style.display='none';return;}
   const cobrar=val/(1-taxa/100);
   const taxaVal=cobrar-val;
   document.getElementById('calc-cobrar').textContent=brl(cobrar);
   document.getElementById('calc-taxa').textContent=taxa.toFixed(2).replace('.',',')+' %';
   document.getElementById('calc-taxa-val').textContent=brl(taxaVal);
+  const box=document.getElementById('calc-parcela-box');
+  if(par>1){
+    document.getElementById('calc-parcela-val').textContent=par+'x de '+brl(cobrar/par);
+    box.style.display='block';
+  }else box.style.display='none';
   res.style.display='block';
 }
-document.getElementById('calc-valor').addEventListener('input',calcMaquininha);
-document.getElementById('calc-bandeira').addEventListener('change',calcAplicarTaxaTabela);
-document.getElementById('calc-parcelas').addEventListener('change',calcAplicarTaxaTabela);
-document.getElementById('calc-taxa-input').addEventListener('input',()=>{
-  calcTaxaManual=true;calcAtualizarHint();calcMaquininha();
-});
-document.getElementById('calc-taxa-reset').addEventListener('click',calcAplicarTaxaTabela);
-calcAplicarTaxaTabela();
+['calc-valor','calc-taxa-input'].forEach(id=>document.getElementById(id).addEventListener('input',calcMaquininha));
+document.getElementById('calc-parcelas').addEventListener('change',calcMaquininha);
 
 document.getElementById('search-inp').addEventListener('input',e=>{
   SEARCH=e.target.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
