@@ -155,8 +155,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .card-notif-icon svg{width:14px;height:14px;color:var(--orange)}
 .card-lock-icon svg{width:13px;height:13px;color:var(--text3)}
 .card-end{font-size:11px;color:var(--text2);margin-bottom:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card-hora{display:inline-flex;align-items:center;gap:2px;max-width:100%;font-size:11px;font-weight:700;color:var(--orange);background:rgba(240,150,60,.12);border:1px solid rgba(240,150,60,.35);border-radius:5px;padding:2px 7px;margin:-3px 0 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card-hora-obs{font-weight:500;color:var(--text2);overflow:hidden;text-overflow:ellipsis}
+.card-hora{font-size:10px;font-weight:700;color:var(--red);background:rgba(229,72,77,.12);border:1px solid rgba(229,72,77,.4);padding:1px 7px;border-radius:20px}
 
 /* MOBILE */
 .mob-hamburger{display:none;background:none;border:none;color:var(--text2);cursor:pointer;padding:6px;border-radius:var(--radius)}
@@ -741,10 +740,6 @@ tr:hover td{background:var(--bg3)}
         </div>
         <div><label class="flabel">Previsão fechamento do gesso</label><input class="finput" type="date" id="o-gesso"></div>
       </div>
-      <div class="frow">
-        <div><label class="flabel">Horário fixo de visita <span style="color:var(--text3);font-weight:400">(opcional)</span></label><input class="finput" type="time" id="o-hora"></div>
-        <div><label class="flabel">Obs. do horário <span style="color:var(--text3);font-weight:400">(opcional)</span></label><input class="finput" id="o-hora-obs" placeholder="Ex: só pela manhã, portaria fecha 17h"></div>
-      </div>
     </div>
     <div class="modal-foot">
       <button class="btn-cancel" onclick="closeOv('ov-obra')">Cancelar</button>
@@ -821,10 +816,6 @@ tr:hover td{background:var(--bg3)}
           <select class="fselect" id="e-freq"><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal</option><option value="mensal">Mensal</option></select>
         </div>
         <div><label class="flabel">Previsão gesso</label><input class="finput" type="date" id="e-gesso"></div>
-      </div>
-      <div class="frow">
-        <div><label class="flabel">Horário fixo de visita <span style="color:var(--text3);font-weight:400">(opcional)</span></label><input class="finput" type="time" id="e-hora"></div>
-        <div><label class="flabel">Obs. do horário <span style="color:var(--text3);font-weight:400">(opcional)</span></label><input class="finput" id="e-hora-obs" placeholder="Ex: só pela manhã, portaria fecha 17h"></div>
       </div>
     </div>
     <div class="modal-foot">
@@ -1669,6 +1660,9 @@ async function renderBoard(){
   const alertSet=new Set(ALERTAS_DATA.filter(a=>a.status==='pendente').map(a=>a.obra_id));
   const progMap={};(prog||[]).forEach(r=>progMap[r.obra_id]=parseInt(r.pct_geral||0));
 
+  // remove horários que já passaram (ou obra em revisão/concluída)
+  await limparHorariosExpirados(obras);
+
   // atualiza painel de visitas
   atualizarPainelVisitas(obras||[]);
 
@@ -1861,7 +1855,6 @@ async function renderBoard(){
             </div>
           </div>
           <div class="card-end">${obra.endereco||'Endereço não informado'}</div>
-          ${obra.horario_visita?`<div class="card-hora" title="${(obra.horario_obs||'Horário fixo de visita').replace(/"/g,'&quot;')}">🕐 ${fmtHora(obra.horario_visita)}${obra.horario_obs?`<span class="card-hora-obs"> · ${obra.horario_obs.replace(/</g,'&lt;')}</span>`:''}</div>`:''}
           <div class="card-bar"><div class="card-bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
           <div class="card-bar-labels"><span>Progresso</span><span>${pct}%</span></div>
           ${nomesAtrib?`<div style="margin-top:7px;display:flex;align-items:center;gap:3px;flex-wrap:wrap">${nomesAtrib}</div>`:''}
@@ -1871,6 +1864,7 @@ async function renderBoard(){
           ${visitaBadge}
           <div class="card-footer">
             <span class="card-freq">${obra.frequencia_visita}</span>
+            ${obra.horario_visita?`<span class="card-hora" data-exp="${(obra.proxima_visita||dataLocalISO())+'T'+fmtHora(obra.horario_visita)+':00'}" title="Visitar às ${fmtHora(obra.horario_visita)}">🕐 ${fmtHora(obra.horario_visita)}</span>`:''}
             ${temAlerta&&acessivel?'<span class="card-badge compra">⚠ Comprar equip.</span>':''}
             ${diasRev>=3&&col.key==='revisao'?`<span class="card-badge revisao">${diasRev}d em revisão</span>`:''}
           </div>
@@ -1931,7 +1925,7 @@ async function atualizarBarraCard(obraId){
 async function openDetalhe(obra,atribuicoes){
   OBRA_ID=obra.id;OBRA_ATUAL=obra;
   document.getElementById('d-cliente').textContent=obra.cliente;
-  document.getElementById('d-end').textContent=(obra.endereco||'—')+(obra.horario_visita?`  ·  🕐 Visitar às ${fmtHora(obra.horario_visita)}${obra.horario_obs?' ('+obra.horario_obs+')':''}`:'');
+  document.getElementById('d-end').textContent=(obra.endereco||'—')+(obra.horario_visita?`  ·  🕐 Visitar às ${fmtHora(obra.horario_visita)}`:'');
   document.getElementById('d-body').innerHTML='<div class="loading-txt">Carregando...</div>';
   document.getElementById('d-side').innerHTML='';
   document.getElementById('d-foot').innerHTML='';
@@ -2251,6 +2245,7 @@ async function openDetalhe(obra,atribuicoes){
       🔄 Retornar amanhã
     </button>
     <input type="date" id="btn-data-retorno" class="finput" title="Data específica de retorno" style="width:140px;padding:7px 10px;font-size:12px">
+    <input type="time" id="btn-hora-retorno" class="finput" title="Horário para ir (opcional) — some sozinho quando passar ou ir pra revisão" style="width:105px;padding:7px 10px;font-size:12px">
     <div style="flex:1"></div>
     ${isGestor?`
     <select class="m-sel" id="m-sel" style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);padding:8px 11px;font-size:13px;outline:none">
@@ -2273,6 +2268,17 @@ async function openDetalhe(obra,atribuicoes){
   `;
 
   if(obra.proxima_visita) document.getElementById('btn-data-retorno').value=obra.proxima_visita;
+  document.getElementById('btn-hora-retorno').value=fmtHora(obra.horario_visita);
+  document.getElementById('btn-hora-retorno').onchange=async(e)=>{
+    const h=e.target.value||null;
+    const upd={horario_visita:h};
+    if(h&&!obra.proxima_visita){upd.proxima_visita=dataLocalISO();obra.proxima_visita=upd.proxima_visita;document.getElementById('btn-data-retorno').value=upd.proxima_visita;}
+    if(h&&new Date((obra.proxima_visita)+'T'+h+':00')<=new Date()){toast('Esse horário já passou para a data escolhida','err');e.target.value=fmtHora(obra.horario_visita);return;}
+    await sb.from('acomp_obras').update(upd).eq('id',OBRA_ID);
+    obra.horario_visita=h;
+    toast(h?'Horário salvo: '+h:'Horário removido','ok');
+    renderBoard();
+  };
   if(isGestor)document.getElementById('m-sel').value=obra.status_coluna;
 
   if(isGestor){
@@ -2297,7 +2303,7 @@ async function openDetalhe(obra,atribuicoes){
       prox_seg:'Prox. Segunda',prox_ter:'Prox. Terça',prox_qua:'Prox. Quarta',
       prox_qui:'Prox. Quinta',prox_sex:'Prox. Sexta'};
     await sb.from('acomp_obras').update({
-      ultima_visita:hoje,
+      ultima_visita:hoje,horario_visita:null,
       retorno_agendado_col:proxCol,
       retorno_agendado_data:amanhaStr
     }).eq('id',OBRA_ID);
@@ -2318,7 +2324,7 @@ async function openDetalhe(obra,atribuicoes){
       const prox=new Date();prox.setDate(prox.getDate()+dias);
       proxStr=prox.toISOString().split('T')[0];
     }
-    await sb.from('acomp_obras').update({ultima_visita:hoje,proxima_visita:proxStr}).eq('id',OBRA_ID);
+    await sb.from('acomp_obras').update({ultima_visita:hoje,proxima_visita:proxStr,horario_visita:null}).eq('id',OBRA_ID);
     await sb.from('acomp_visitas').insert({obra_id:OBRA_ID,data_visita:hoje});
     closeOv('ov-detalhe');
     toast('Visita registrada! Próxima: '+new Date(proxStr+'T00:00:00').toLocaleDateString('pt-BR'),'ok');
@@ -2342,8 +2348,6 @@ document.getElementById('btn-abrir-edicao').addEventListener('click',()=>{
   document.getElementById('e-com').value=OBRA_ATUAL.responsavel_comercial||'';
   document.getElementById('e-freq').value=OBRA_ATUAL.frequencia_visita||'semanal';
   document.getElementById('e-gesso').value=OBRA_ATUAL.data_prevista_gesso||'';
-  document.getElementById('e-hora').value=fmtHora(OBRA_ATUAL.horario_visita);
-  document.getElementById('e-hora-obs').value=OBRA_ATUAL.horario_obs||'';
   openOv('ov-editar');
 });
 document.getElementById('btn-salvar-edicao').addEventListener('click',async()=>{
@@ -2357,8 +2361,6 @@ document.getElementById('btn-salvar-edicao').addEventListener('click',async()=>{
     responsavel_comercial:document.getElementById('e-com').value.trim()||null,
     frequencia_visita:freq,
     data_prevista_gesso:document.getElementById('e-gesso').value||null,
-    horario_visita:document.getElementById('e-hora').value||null,
-    horario_obs:document.getElementById('e-hora-obs').value.trim()||null,
   };
   if(freqMudou) upd.proxima_visita=calcProximaVisita(freq);
   await sb.from('acomp_obras').update(upd).eq('id',OBRA_ID);
@@ -2370,6 +2372,26 @@ const FREQ_DIAS={semanal:7,quinzenal:14,mensal:30};
 // horário fixo de visita (opcional) — guarda HH:MM, banco devolve HH:MM:SS
 function fmtHora(h){return h?String(h).slice(0,5):'';}
 function horaMin(h){if(!h)return null;const[a,b]=String(h).split(':');return (+a)*60+(+b||0);}
+function dataLocalISO(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+// horário vale para a próxima visita (data de retorno). Passou do dia+hora → expira.
+function horarioExpirado(o){
+  if(!o.horario_visita)return false;
+  if(['revisao','concluido'].includes(o.status_coluna))return true;
+  const dia=o.proxima_visita||dataLocalISO();
+  return new Date(dia+'T'+fmtHora(o.horario_visita)+':00')<=new Date();
+}
+async function limparHorariosExpirados(obras){
+  const exp=(obras||[]).filter(horarioExpirado);
+  if(!exp.length)return 0;
+  exp.forEach(o=>{o.horario_visita=null;o.horario_obs=null;});
+  await sb.from('acomp_obras').update({horario_visita:null,horario_obs:null}).in('id',exp.map(o=>o.id));
+  return exp.length;
+}
+// checa a cada minuto se algum horário passou e some com ele do card
+setInterval(()=>{
+  const algum=[...document.querySelectorAll('.card-hora[data-exp]')].some(el=>new Date(el.dataset.exp)<=new Date());
+  if(algum&&!document.querySelector('.overlay.open'))renderBoard();
+},60000);
 function calcProximaVisita(freq){
   const d=new Date();
   d.setDate(d.getDate()+(FREQ_DIAS[freq]||7));
@@ -2387,13 +2409,11 @@ document.getElementById('btn-salvar-obra').addEventListener('click',async()=>{
     responsavel_comercial:document.getElementById('o-com').value.trim()||null,
     frequencia_visita:freq,
     data_prevista_gesso:document.getElementById('o-gesso').value||null,
-    horario_visita:document.getElementById('o-hora').value||null,
-    horario_obs:document.getElementById('o-hora-obs').value.trim()||null,
     proxima_visita:calcProximaVisita(freq),
   }).select().single();
   if(error){toast('Erro ao salvar','err');return;}
   await sb.rpc('acomp_gerar_checklist_obra',{p_obra_id:data.id});
-  ['o-cliente','o-end','o-wp','o-com','o-gesso','o-hora','o-hora-obs'].forEach(id=>document.getElementById(id).value='');
+  ['o-cliente','o-end','o-wp','o-com','o-gesso'].forEach(id=>document.getElementById(id).value='');
   closeOv('ov-obra');toast('Obra criada!','ok');renderBoard();
 });
 
