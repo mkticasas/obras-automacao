@@ -155,6 +155,8 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .card-notif-icon svg{width:14px;height:14px;color:var(--orange)}
 .card-lock-icon svg{width:13px;height:13px;color:var(--text3)}
 .card-end{font-size:11px;color:var(--text2);margin-bottom:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-hora{display:inline-flex;align-items:center;gap:2px;max-width:100%;font-size:11px;font-weight:700;color:var(--orange);background:rgba(240,150,60,.12);border:1px solid rgba(240,150,60,.35);border-radius:5px;padding:2px 7px;margin:-3px 0 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-hora-obs{font-weight:500;color:var(--text2);overflow:hidden;text-overflow:ellipsis}
 
 /* MOBILE */
 .mob-hamburger{display:none;background:none;border:none;color:var(--text2);cursor:pointer;padding:6px;border-radius:var(--radius)}
@@ -739,6 +741,10 @@ tr:hover td{background:var(--bg3)}
         </div>
         <div><label class="flabel">Previsão fechamento do gesso</label><input class="finput" type="date" id="o-gesso"></div>
       </div>
+      <div class="frow">
+        <div><label class="flabel">Horário fixo de visita <span style="color:var(--text3);font-weight:400">(opcional)</span></label><input class="finput" type="time" id="o-hora"></div>
+        <div><label class="flabel">Obs. do horário <span style="color:var(--text3);font-weight:400">(opcional)</span></label><input class="finput" id="o-hora-obs" placeholder="Ex: só pela manhã, portaria fecha 17h"></div>
+      </div>
     </div>
     <div class="modal-foot">
       <button class="btn-cancel" onclick="closeOv('ov-obra')">Cancelar</button>
@@ -815,6 +821,10 @@ tr:hover td{background:var(--bg3)}
           <select class="fselect" id="e-freq"><option value="semanal">Semanal</option><option value="quinzenal">Quinzenal</option><option value="mensal">Mensal</option></select>
         </div>
         <div><label class="flabel">Previsão gesso</label><input class="finput" type="date" id="e-gesso"></div>
+      </div>
+      <div class="frow">
+        <div><label class="flabel">Horário fixo de visita <span style="color:var(--text3);font-weight:400">(opcional)</span></label><input class="finput" type="time" id="e-hora"></div>
+        <div><label class="flabel">Obs. do horário <span style="color:var(--text3);font-weight:400">(opcional)</span></label><input class="finput" id="e-hora-obs" placeholder="Ex: só pela manhã, portaria fecha 17h"></div>
       </div>
     </div>
     <div class="modal-foot">
@@ -1521,7 +1531,7 @@ function atualizarPainelVisitas(obras){
       <div class="bell-item-content">
         <div class="bell-item-title">${o.cliente}</div>
         <div class="bell-item-sub" style="color:${cor};font-weight:500">${status} — ${dtFmt}</div>
-        <div class="bell-item-sub">${o.frequencia_visita}</div>
+        <div class="bell-item-sub">${o.frequencia_visita}${o.horario_visita?` · 🕐 ${fmtHora(o.horario_visita)}`:''}</div>
       </div>
     </div>`;
   }).join('');
@@ -1707,6 +1717,11 @@ async function renderBoard(){
       if(!da&&!db)return 0; if(!da)return 1; if(!db)return -1;
       return da-db;
     });
+    else if(sortField==='hora_asc') cards=[...cards].sort((a,b)=>{
+      const ha=horaMin(a.horario_visita),hb=horaMin(b.horario_visita);
+      if(ha==null&&hb==null)return 0; if(ha==null)return 1; if(hb==null)return -1;
+      return ha-hb;
+    });
     // padrao: ordem_kanban (ja vem ordenado da query)
     const labelComData=datasCol[col.key]
       ?`${col.label} <span style="color:var(--text3);font-weight:400">${datasCol[col.key]}</span>`
@@ -1736,6 +1751,7 @@ async function renderBoard(){
             <button class="sort-opt${sortField==='pct_asc'?' sel':''}" data-col="${col.key}" data-field="pct_asc">Progresso ↑ (menor primeiro)</button>
             <button class="sort-opt${sortField==='nome'?' sel':''}" data-col="${col.key}" data-field="nome">Nome A → Z</button>
             <button class="sort-opt${sortField==='visita_asc'?' sel':''}" data-col="${col.key}" data-field="visita_asc">Próxima visita mais cedo</button>
+            <button class="sort-opt${sortField==='hora_asc'?' sel':''}" data-col="${col.key}" data-field="hora_asc">Horário fixo (mais cedo primeiro)</button>
           </div>
         </div>
       </div>
@@ -1845,6 +1861,7 @@ async function renderBoard(){
             </div>
           </div>
           <div class="card-end">${obra.endereco||'Endereço não informado'}</div>
+          ${obra.horario_visita?`<div class="card-hora" title="${(obra.horario_obs||'Horário fixo de visita').replace(/"/g,'&quot;')}">🕐 ${fmtHora(obra.horario_visita)}${obra.horario_obs?`<span class="card-hora-obs"> · ${obra.horario_obs.replace(/</g,'&lt;')}</span>`:''}</div>`:''}
           <div class="card-bar"><div class="card-bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
           <div class="card-bar-labels"><span>Progresso</span><span>${pct}%</span></div>
           ${nomesAtrib?`<div style="margin-top:7px;display:flex;align-items:center;gap:3px;flex-wrap:wrap">${nomesAtrib}</div>`:''}
@@ -1914,7 +1931,7 @@ async function atualizarBarraCard(obraId){
 async function openDetalhe(obra,atribuicoes){
   OBRA_ID=obra.id;OBRA_ATUAL=obra;
   document.getElementById('d-cliente').textContent=obra.cliente;
-  document.getElementById('d-end').textContent=obra.endereco||'—';
+  document.getElementById('d-end').textContent=(obra.endereco||'—')+(obra.horario_visita?`  ·  🕐 Visitar às ${fmtHora(obra.horario_visita)}${obra.horario_obs?' ('+obra.horario_obs+')':''}`:'');
   document.getElementById('d-body').innerHTML='<div class="loading-txt">Carregando...</div>';
   document.getElementById('d-side').innerHTML='';
   document.getElementById('d-foot').innerHTML='';
@@ -2325,6 +2342,8 @@ document.getElementById('btn-abrir-edicao').addEventListener('click',()=>{
   document.getElementById('e-com').value=OBRA_ATUAL.responsavel_comercial||'';
   document.getElementById('e-freq').value=OBRA_ATUAL.frequencia_visita||'semanal';
   document.getElementById('e-gesso').value=OBRA_ATUAL.data_prevista_gesso||'';
+  document.getElementById('e-hora').value=fmtHora(OBRA_ATUAL.horario_visita);
+  document.getElementById('e-hora-obs').value=OBRA_ATUAL.horario_obs||'';
   openOv('ov-editar');
 });
 document.getElementById('btn-salvar-edicao').addEventListener('click',async()=>{
@@ -2338,6 +2357,8 @@ document.getElementById('btn-salvar-edicao').addEventListener('click',async()=>{
     responsavel_comercial:document.getElementById('e-com').value.trim()||null,
     frequencia_visita:freq,
     data_prevista_gesso:document.getElementById('e-gesso').value||null,
+    horario_visita:document.getElementById('e-hora').value||null,
+    horario_obs:document.getElementById('e-hora-obs').value.trim()||null,
   };
   if(freqMudou) upd.proxima_visita=calcProximaVisita(freq);
   await sb.from('acomp_obras').update(upd).eq('id',OBRA_ID);
@@ -2346,6 +2367,9 @@ document.getElementById('btn-salvar-edicao').addEventListener('click',async()=>{
 
 // NOVA OBRA
 const FREQ_DIAS={semanal:7,quinzenal:14,mensal:30};
+// horário fixo de visita (opcional) — guarda HH:MM, banco devolve HH:MM:SS
+function fmtHora(h){return h?String(h).slice(0,5):'';}
+function horaMin(h){if(!h)return null;const[a,b]=String(h).split(':');return (+a)*60+(+b||0);}
 function calcProximaVisita(freq){
   const d=new Date();
   d.setDate(d.getDate()+(FREQ_DIAS[freq]||7));
@@ -2363,11 +2387,13 @@ document.getElementById('btn-salvar-obra').addEventListener('click',async()=>{
     responsavel_comercial:document.getElementById('o-com').value.trim()||null,
     frequencia_visita:freq,
     data_prevista_gesso:document.getElementById('o-gesso').value||null,
+    horario_visita:document.getElementById('o-hora').value||null,
+    horario_obs:document.getElementById('o-hora-obs').value.trim()||null,
     proxima_visita:calcProximaVisita(freq),
   }).select().single();
   if(error){toast('Erro ao salvar','err');return;}
   await sb.rpc('acomp_gerar_checklist_obra',{p_obra_id:data.id});
-  ['o-cliente','o-end','o-wp','o-com','o-gesso'].forEach(id=>document.getElementById(id).value='');
+  ['o-cliente','o-end','o-wp','o-com','o-gesso','o-hora','o-hora-obs'].forEach(id=>document.getElementById(id).value='');
   closeOv('ov-obra');toast('Obra criada!','ok');renderBoard();
 });
 
