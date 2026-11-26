@@ -1716,7 +1716,14 @@ async function renderBoard(){
       if(ha==null&&hb==null)return 0; if(ha==null)return 1; if(hb==null)return -1;
       return ha-hb;
     });
-    // padrao: ordem_kanban (ja vem ordenado da query)
+    // padrao: ordem_kanban (ja vem ordenado da query) — mas quem tem horário sobe pro topo, do mais cedo pro mais tarde
+    else if(sortField==='padrao'&&cards.some(o=>o.horario_visita)){
+      const comHora=cards.filter(o=>o.horario_visita).sort((a,b)=>{
+        const da=(a.proxima_visita||'')+fmtHora(a.horario_visita), db=(b.proxima_visita||'')+fmtHora(b.horario_visita);
+        return da<db?-1:da>db?1:0;
+      });
+      cards=[...comHora,...cards.filter(o=>!o.horario_visita)];
+    }
     const labelComData=datasCol[col.key]
       ?`${col.label} <span style="color:var(--text3);font-weight:400">${datasCol[col.key]}</span>`
       :col.label;
