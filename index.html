@@ -156,6 +156,8 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .card-lock-icon svg{width:13px;height:13px;color:var(--text3)}
 .card-end{font-size:11px;color:var(--text2);margin-bottom:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-hora{font-size:10px;font-weight:700;color:var(--red);background:rgba(229,72,77,.12);border:1px solid rgba(229,72,77,.4);padding:1px 7px;border-radius:20px}
+.card-hora.passou{color:#fff;background:var(--red);border-color:var(--red);animation:horaPulse 2s ease-in-out infinite}
+@keyframes horaPulse{0%,100%{opacity:1}50%{opacity:.6}}
 
 /* MOBILE */
 .mob-hamburger{display:none;background:none;border:none;color:var(--text2);cursor:pointer;padding:6px;border-radius:var(--radius)}
@@ -1871,7 +1873,7 @@ async function renderBoard(){
           ${visitaBadge}
           <div class="card-footer">
             <span class="card-freq">${obra.frequencia_visita}</span>
-            ${obra.horario_visita?`<span class="card-hora" data-exp="${(obra.proxima_visita||dataLocalISO())+'T'+fmtHora(obra.horario_visita)+':00'}" title="Visitar às ${fmtHora(obra.horario_visita)}">🕐 ${fmtHora(obra.horario_visita)}</span>`:''}
+            ${obra.horario_visita?`<span class="card-hora${horarioPassou(obra)?' passou':''}" data-exp="${(obra.proxima_visita||dataLocalISO())+'T'+fmtHora(obra.horario_visita)+':00'}" title="${horarioPassou(obra)?'Horário já passou — registre a visita':'Visitar às '+fmtHora(obra.horario_visita)}">🕐 ${fmtHora(obra.horario_visita)}${horarioPassou(obra)?' · passou':''}</span>`:''}
             ${temAlerta&&acessivel?'<span class="card-badge compra">⚠ Comprar equip.</span>':''}
             ${diasRev>=3&&col.key==='revisao'?`<span class="card-badge revisao">${diasRev}d em revisão</span>`:''}
           </div>
@@ -2252,7 +2254,7 @@ async function openDetalhe(obra,atribuicoes){
       🔄 Retornar amanhã
     </button>
     <input type="date" id="btn-data-retorno" class="finput" title="Data específica de retorno" style="width:140px;padding:7px 10px;font-size:12px">
-    <input type="time" id="btn-hora-retorno" class="finput" title="Horário para ir (opcional) — some sozinho quando passar ou ir pra revisão" style="width:105px;padding:7px 10px;font-size:12px">
+    <input type="time" id="btn-hora-retorno" class="finput" title="Horário para ir (opcional) — continua no card até registrar a visita ou ir pra revisão" style="width:105px;padding:7px 10px;font-size:12px">
     <div style="flex:1"></div>
     ${isGestor?`
     <select class="m-sel" id="m-sel" style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);padding:8px 11px;font-size:13px;outline:none">
@@ -2380,10 +2382,14 @@ const FREQ_DIAS={semanal:7,quinzenal:14,mensal:30};
 function fmtHora(h){return h?String(h).slice(0,5):'';}
 function horaMin(h){if(!h)return null;const[a,b]=String(h).split(':');return (+a)*60+(+b||0);}
 function dataLocalISO(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-// horário vale para a próxima visita (data de retorno). Passou do dia+hora → expira.
+// horário continua no card mesmo depois que passa (fica marcado como "passou").
+// Só some quando registra a visita ou a obra vai pra revisão/concluída.
 function horarioExpirado(o){
   if(!o.horario_visita)return false;
-  if(['revisao','concluido'].includes(o.status_coluna))return true;
+  return ['revisao','concluido'].includes(o.status_coluna);
+}
+function horarioPassou(o){
+  if(!o.horario_visita)return false;
   const dia=o.proxima_visita||dataLocalISO();
   return new Date(dia+'T'+fmtHora(o.horario_visita)+':00')<=new Date();
 }
@@ -2394,9 +2400,9 @@ async function limparHorariosExpirados(obras){
   await sb.from('acomp_obras').update({horario_visita:null,horario_obs:null}).in('id',exp.map(o=>o.id));
   return exp.length;
 }
-// checa a cada minuto se algum horário passou e some com ele do card
+// checa a cada minuto se algum horário passou e marca o card como "passou"
 setInterval(()=>{
-  const algum=[...document.querySelectorAll('.card-hora[data-exp]')].some(el=>new Date(el.dataset.exp)<=new Date());
+  const algum=[...document.querySelectorAll('.card-hora[data-exp]:not(.passou)')].some(el=>new Date(el.dataset.exp)<=new Date());
   if(algum&&!document.querySelector('.overlay.open'))renderBoard();
 },60000);
 function calcProximaVisita(freq){
